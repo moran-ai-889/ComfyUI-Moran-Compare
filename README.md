@@ -14,8 +14,8 @@
 
 ## 📦 安装方式
 
-1. 将 `0-comfyui-workflow-compare` 文件夹放入 ComfyUI 的 `custom_nodes` 目录下：
-   `ComfyUI/custom_nodes/0-comfyui-workflow-compare`
+1. 将 `ComfyUI-Moran-Compare` 文件夹放入 ComfyUI 的 `custom_nodes` 目录下：
+   `ComfyUI/custom_nodes/ComfyUI-Moran-Compare`
 2. 重启 ComfyUI 后台。
 3. 在画布空白处双击，搜索 **“墨染对比”** 或 **“滑动”**，添加 `★ 墨染滑动对比 (画布节点)`。
 
@@ -29,7 +29,7 @@
 ## 📁 文件结构
 
 ```text
-0-comfyui-workflow-compare/
+ComfyUI-Moran-Compare/
 ├── __init__.py             # 节点注册入口
 ├── moran_compare.py        # 后端定义
 ├── README.md               # 说明文档
