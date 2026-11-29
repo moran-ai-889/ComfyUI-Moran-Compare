@@ -6,6 +6,10 @@ mpStyle.textContent = `
     display: flex; flex-direction: column;
     width: 100%; height: 100%; box-sizing: border-box;
     background: #0d1119; border-radius: 6px; overflow: hidden; user-select: none;
+    cursor: grab; /* 提示可以拖拽平移 */
+  }
+  .moran-compare-root:active {
+    cursor: grabbing;
   }
   .moran-stage {
     position: relative; flex: 1 1 auto; min-height: 0;
@@ -19,47 +23,47 @@ mpStyle.textContent = `
     pointer-events: none; display: block;
     object-fit: contain; object-position: center;
   }
-  .moran-line {
+  /* 对比线加宽热区 */
+  .moran-line-wrap {
     position: absolute; top: 0; bottom: 0; left: 50%;
-    width: 2px; background: #4a9eff; cursor: ew-resize;
-    box-shadow: 0 0 10px rgba(74,158,255,.9); z-index: 10;
+    width: 30px; transform: translateX(-50%);
+    cursor: ew-resize; z-index: 10;
+  }
+  .moran-line {
+    position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 2px; background: #4a9eff;
+    box-shadow: 0 0 10px rgba(74,158,255,.9);
+    pointer-events: none;
   }
   .moran-handle {
     position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
     width: 30px; height: 30px; border-radius: 50%; background: #0d1119;
     border: 2px solid #4a9eff; display: flex; align-items: center; justify-content: center;
-    font-size: 10px; color: #4a9eff;
+    font-size: 10px; color: #4a9eff; pointer-events: none;
   }
   .moran-tag {
     position: absolute; top: 8px; z-index: 11; background: rgba(0,0,0,.55);
-    padding: 2px 8px; border-radius: 4px; font-size: 11px;
+    padding: 2px 8px; border-radius: 4px; font-size: 11px; pointer-events: none;
   }
+  
   .moran-thumbs {
     display: flex; flex-direction: row; gap: 12px; padding: 12px; background: #141a26;
     overflow-x: auto; flex: 0 0 auto; 
     box-sizing: border-box; align-items: center;
-    min-height: 128px; /* 核心修复：用 min-height 代替写死的 height */
-    flex-shrink: 0;    /* 核心修复：防止被上层 flex 挤压 */
+    min-height: 128px; flex-shrink: 0;
+    cursor: default;
   }
   .moran-thumbs::-webkit-scrollbar { height: 6px; }
   .moran-thumbs::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 3px; }
   
   .moran-thumb {
-    width: 104px !important;
-    height: 104px !important;
-    min-width: 104px;
-    min-height: 104px;
-    flex: 0 0 auto;
-    border-radius: 8px; 
-    overflow: hidden;
-    cursor: pointer; 
-    border: 3px solid #2a3245; /* 边框稍微加粗点更好看 */
-    position: relative;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.3); /* 加个阴影更有质感 */
+    width: 104px !important; height: 104px !important;
+    min-width: 104px; min-height: 104px; flex: 0 0 auto;
+    border-radius: 8px; overflow: hidden; cursor: pointer; 
+    border: 3px solid #2a3245; position: relative;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
   }
-  .moran-thumb img { 
-    width: 100%; height: 100%; object-fit: cover; pointer-events: none; 
-  }
+  .moran-thumb img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
   .moran-btn {
     background: #2a3245; color: #cfd6e4; border: 1px solid #3b475e;
     padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; 
@@ -70,6 +74,7 @@ mpStyle.textContent = `
 `;
 document.head.appendChild(mpStyle);
 
+// ... 前面的 getCanvasImages 和 fetchImages 函数保持不变 ...
 function getCanvasImages() {
   let urls = [];
   const nodes = app.graph._nodes || [];
@@ -89,9 +94,8 @@ function getCanvasImages() {
 
 async function fetchImages() {
   let urls = [];
-  let seenFilenames = new Set(); // 核心修复：用文件名做唯一标识去重
+  let seenFilenames = new Set();
 
-  // 1. 从 history 抓取
   try {
     const r = await fetch("/history?max_items=80", { credentials: "same-origin" });
     const data = await r.json();
@@ -109,7 +113,6 @@ async function fetchImages() {
     }
   } catch (e) { }
 
-  // 2. 从画布抓取
   const canvasUrls = getCanvasImages();
   for (const u of canvasUrls) {
     try {
@@ -165,9 +168,19 @@ app.registerExtension({
     imgB.className = "moran-img";
     layerA.appendChild(imgB);
 
+    const lineWrap = document.createElement("div");
+    lineWrap.className = "moran-line-wrap";
     const line = document.createElement("div");
     line.className = "moran-line";
-    line.innerHTML = `<div class="moran-handle">⇄</div>`;
+    const handle = document.createElement("div");
+    handle.className = "moran-handle";
+    handle.innerHTML = "⇄";
+    line.appendChild(handle);
+    lineWrap.appendChild(line);
+
+    stage.appendChild(layerA);
+    stage.appendChild(layerB);
+    stage.appendChild(lineWrap);
 
     const tagA = document.createElement("span");
     tagA.className = "moran-tag";
@@ -181,9 +194,6 @@ app.registerExtension({
     tagB.style.color = "#ffa657";
     tagB.textContent = "B";
 
-    stage.appendChild(layerA);
-    stage.appendChild(layerB);
-    stage.appendChild(line);
     stage.appendChild(tagA);
     stage.appendChild(tagB);
 
@@ -211,7 +221,7 @@ app.registerExtension({
       const x = Math.round(state.pos * sw);
       layerB.style.width = `${x}px`;
       layerBInner.style.width = `${sw}px`;
-      line.style.left = `${x}px`;
+      lineWrap.style.left = `${x}px`;
     };
 
     const render = () => {
@@ -221,7 +231,6 @@ app.registerExtension({
         return;
       }
       
-      // 核心修复：如果只有一张图，B 就等于 A（或者提示用户）
       if (globalUrls.length === 1) {
         state.a = 0;
         state.b = 0;
@@ -281,7 +290,68 @@ app.registerExtension({
       });
     };
 
-    let dragging = false;
+    // ================= 核心突破：手动路由事件 =================
+    
+    // 1. 滚轮缩放劫持
+    container.addEventListener("wheel", (e) => {
+      // 如果是在下方缩略图滚动，不抢事件，留给内部滚动条
+      if (e.target.closest('.moran-thumbs')) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      // 直接调用底层 LiteGraph 的画布滚轮处理，与全局画布缩放一模一样
+      if (app.canvas && app.canvas.processMouseWheel) {
+        app.canvas.processMouseWheel(e);
+      }
+    }, { passive: false });
+
+    // 2. 左键拖拽平移画布
+    let isDraggingCanvas = false;
+    let lastX = 0, lastY = 0;
+
+    container.addEventListener("pointerdown", (e) => {
+      // 如果点到的是对比线，或者底部的缩略图，就不平移
+      if (e.target.closest('.moran-line-wrap') || e.target.closest('.moran-thumbs')) return;
+      
+      if (e.button === 0) {
+        isDraggingCanvas = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        container.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      }
+    });
+
+    container.addEventListener("pointermove", (e) => {
+      if (!isDraggingCanvas) return;
+      
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+
+      if (app.canvas && app.canvas.ds) {
+        app.canvas.ds.offset[0] += dx;
+        app.canvas.ds.offset[1] += dy;
+        app.canvas.setDirty(true, true);
+      }
+      e.preventDefault();
+    });
+
+    const endCanvasDrag = (e) => {
+      if (isDraggingCanvas) {
+        isDraggingCanvas = false;
+        try { container.releasePointerCapture(e.pointerId); } catch(_) {}
+      }
+    };
+    container.addEventListener("pointerup", endCanvasDrag);
+    container.addEventListener("pointercancel", endCanvasDrag);
+
+    // ==========================================================
+
+    // 保留原本的滑动对比逻辑（只绑定在热区上）
+    let draggingLine = false;
     const setRatioFromClientX = (clientX) => {
       const rect = stage.getBoundingClientRect();
       if (rect.width <= 0) return;
@@ -290,29 +360,24 @@ app.registerExtension({
       applyRatio();
     };
 
-    const onPointerDown = (e) => {
+    lineWrap.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
-      dragging = true;
-      stage.setPointerCapture?.(e.pointerId);
+      draggingLine = true;
+      lineWrap.setPointerCapture?.(e.pointerId);
       setRatioFromClientX(e.clientX);
       e.preventDefault();
       e.stopPropagation();
-    };
-    const onPointerMove = (e) => {
-      if (!dragging) return;
+    });
+    lineWrap.addEventListener("pointermove", (e) => {
+      if (!draggingLine) return;
       setRatioFromClientX(e.clientX);
       e.preventDefault();
-    };
-    const onPointerUp = (e) => {
-      if (!dragging) return;
-      dragging = false;
-      try { stage.releasePointerCapture?.(e.pointerId); } catch (_) {}
-    };
-
-    stage.addEventListener("pointerdown", onPointerDown, { passive: false });
-    stage.addEventListener("pointermove", onPointerMove, { passive: false });
-    stage.addEventListener("pointerup", onPointerUp);
-    stage.addEventListener("pointercancel", onPointerUp);
+    });
+    lineWrap.addEventListener("pointerup", (e) => {
+      if (!draggingLine) return;
+      draggingLine = false;
+      try { lineWrap.releasePointerCapture?.(e.pointerId); } catch (_) {}
+    });
 
     const ro = new ResizeObserver(() => applyRatio());
     ro.observe(stage);
